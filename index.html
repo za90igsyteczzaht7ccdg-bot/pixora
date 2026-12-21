@@ -164,7 +164,7 @@ $('generateBtn').onclick=async()=>{
   $('generateBtn').disabled=true;say(t('Generating...','جارٍ التوليد...'));
   try{
     const style={realistic:'photorealistic',cinematic:'cinematic lighting',anime:'anime style','3d':'3D render'}[$('style').value];
-    const {data,error}=await db.functions.invoke('generate-image',{body:{prompt:prompt+', '+style}});
+    const {data,error}=await db.functions.invoke('swift-worker',{body:{prompt:prompt+', '+style}});
     if(error){
       let detail=error.message;
       try{const b=await error.context.json();detail=b.error||b.message||detail}catch(_){}
