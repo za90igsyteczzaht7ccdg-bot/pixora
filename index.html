@@ -100,5 +100,45 @@ function activate(page){document.querySelectorAll('.navitem').forEach(b=>b.class
 document.querySelectorAll('[data-page]').forEach(el=>el.addEventListener('click',()=>activate(el.dataset.page)));
 document.getElementById('today').textContent=new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
 </script>
+  
+<script type="module">
+  import { createClient } from
+    'https://esm.sh/@supabase/supabase-js@2';
+
+  const SUPABASE_URL =
+    'https://evbczlyawqdujpngcoyq.supabase.co';
+
+  const SUPABASE_PUBLISHABLE_KEY =
+    'sb_publishable_sddqgKl1GHTqqP4WqWkSPQ_GICk-UNb
+<script type="module">
+  import { createClient } from
+    'https://esm.sh/@supabase/supabase-js@2';
+
+  const SUPABASE_URL =
+    'https://evbczlyawqdujpngcoyq.supabase.co';
+
+  const SUPABASE_PUBLISHABLE_KEY =
+    'ضع_المفتاح_العام_هنا';
+
+  const pixoraSupabase = createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+  );
+
+  window.pixoraSupabase = pixoraSupabase;
+
+  console.log('PIXORA Supabase initialized');
+</script>
+';
+
+  const pixoraSupabase = createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+  );
+
+  window.pixoraSupabase = pixoraSupabase;
+
+  console.log('PIXORA Supabase initialized');
+</script>
 </body>
 </html>
