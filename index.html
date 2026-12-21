@@ -95,11 +95,13 @@ dialog input{width:100%;background:var(--panel2);color:var(--text);border:1px so
     <div class="card gen" id="imagePage" hidden>
       <label><span data-en="Describe your image" data-ar="صف الصورة التي تريدها">Describe your image</span><textarea id="prompt" rows="4"></textarea></label>
       <div class="row">
-        <label><span data-en="Aspect ratio" data-ar="أبعاد الصورة">Aspect ratio</span><select><option>1:1</option><option>16:9</option><option>9:16</option><option>4:3</option></select></label>
-        <label><span data-en="Style" data-ar="نمط الصورة">Style</span><select><option data-en="Realistic" data-ar="واقعي" value="realistic">Realistic</option><option data-en="Cinematic" data-ar="سينمائي" value="cinematic">Cinematic</option><option data-en="Anime" data-ar="أنمي" value="anime">Anime</option><option data-en="3D Render" data-ar="ثلاثي الأبعاد" value="3d">3D Render</option></select></label>
+        <label><span data-en="Aspect ratio" data-ar="أبعاد الصورة">Aspect ratio</span><select><option>1:1</option></select></label>
+        <label><span data-en="Style" data-ar="نمط الصورة">Style</span><select id="style"><option data-en="Realistic" data-ar="واقعي" value="realistic">Realistic</option><option data-en="Cinematic" data-ar="سينمائي" value="cinematic">Cinematic</option><option data-en="Anime" data-ar="أنمي" value="anime">Anime</option><option data-en="3D Render" data-ar="ثلاثي الأبعاد" value="3d">3D Render</option></select></label>
       </div>
       <button class="topbtn gold" id="generateBtn" data-en="Generate image" data-ar="توليد الصورة">Generate image</button>
-      <div class="empty" id="genStatus" role="status" data-en="Image generation is not connected yet." data-ar="توليد الصور غير مربوط بعد.">Image generation is not connected yet.</div>
+      <div class="empty" id="genStatus" role="status" data-en="Sign in, then describe your image (English works best)." data-ar="سجّل الدخول ثم صف صورتك (الإنجليزية تعطي نتيجة أفضل).">Sign in, then describe your image (English works best).</div>
+      <img id="result" alt="" hidden style="max-width:100%;border-radius:12px">
+      <a id="download" class="textlink" download="pixora.jpg" data-en="Download image" data-ar="تنزيل الصورة" hidden>Download image</a>
     </div>
   </section>
 </main>
@@ -155,6 +157,25 @@ async function run(signup){
 $('loginBtn').onclick=()=>run(false);$('signupBtn').onclick=()=>run(true);
 $('logoutBtn').onclick=async()=>{const {error}=await db.auth.signOut();msg(error?error.message:t('Signed out.','تم تسجيل الخروج.'))};
 $('langBtn').addEventListener('click',()=>{msg('');show()});
+$('generateBtn').onclick=async()=>{
+  const say=m=>$('genStatus').textContent=m,prompt=$('prompt').value.trim();
+  if(!user)return say(t('Please sign in first.','سجّل الدخول أولًا.'));
+  if(!prompt)return say(t('Write a description first.','اكتب وصف الصورة أولًا.'));
+  $('generateBtn').disabled=true;say(t('Generating...','جارٍ التوليد...'));
+  try{
+    const style={realistic:'photorealistic',cinematic:'cinematic lighting',anime:'anime style','3d':'3D render'}[$('style').value];
+    const {data,error}=await db.functions.invoke('generate-image',{body:{prompt:prompt+', '+style}});
+    if(error){
+      let detail=error.message;
+      try{const b=await error.context.json();detail=b.error||b.message||detail}catch(_){}
+      throw new Error((error.context&&error.context.status||'')+' '+detail);
+    }
+    const src='data:image/jpeg;base64,'+data.image;
+    $('result').src=$('download').href=src;$('result').hidden=$('download').hidden=false;
+    say(t('Done. Download it now, it is not saved yet.','تم. نزّل الصورة الآن، فهي لا تُحفظ بعد.'));
+  }catch(e){say(t('Failed: ','فشل: ')+e.message)}
+  $('generateBtn').disabled=false;
+};
 if(db)db.auth.onAuthStateChange((_,session)=>{user=session?session.user:null;show()});
 show();
 })();
