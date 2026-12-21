@@ -24,6 +24,9 @@ button{font:inherit;cursor:pointer} .app{min-height:100vh;display:grid;grid-temp
 @media(max-width:1050px){.app{grid-template-columns:220px 1fr}.stats{grid-template-columns:repeat(2,1fr)}.tools{grid-template-columns:1fr 1fr}}
 @media(max-width:720px){.app{display:block}.sidebar{position:fixed;z-index:10;top:0;bottom:0;width:270px;min-height:100vh;transform:translateX(-105%);transition:.25s;box-shadow:var(--shadow)}[dir=rtl] .sidebar{left:auto;right:0;transform:translateX(105%)}.sidebar.open{transform:translateX(0)}.mobilemenu{display:inline-block}.topbar{height:62px;padding:0 14px}.content{padding:22px 14px}.welcome{display:block}.date{display:none}.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:22px}.tools{grid-template-columns:1fr}.bottomgrid{grid-template-columns:1fr}.topactions{gap:6px}.userpill .username{display:none}}
 @media(max-width:390px){.stats{grid-template-columns:1fr 1fr}.topbtn{padding:7px 8px}}
+.userpill,.profile{cursor:pointer}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(360px,92vw)}dialog::backdrop{background:#0009}
+dialog input{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
 </style>
 </head>
 <body>
@@ -112,26 +115,48 @@ function activate(page){current=page;const dash=page==='Dashboard';document.quer
 document.querySelectorAll('[data-page]').forEach(el=>el.addEventListener('click',()=>activate(el.dataset.page)));
 document.getElementById('today').textContent=new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
 </script>
-  
-<script type="module">
-  import { createClient } from
-    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-
-  const SUPABASE_URL =
-    'https://evbczlyawqdujpngcoyq.supabase.co';
-
-  const SUPABASE_PUBLISHABLE_KEY =
-   'sb_publishable_sddqgKl1GHTqqP4WqWkSPQ_GICk-UNb';
-
-  const supabase = createClient(
-    SUPABASE_URL,
-    SUPABASE_PUBLISHABLE_KEY
-  );
-
-  window.pixoraSupabase = supabase;
-
-  console.log('PIXORA connected to Supabase');
+<dialog id="authBox"><div class="gen">
+  <b data-en="Your account" data-ar="حسابك">Your account</b>
+  <div class="gen" id="authFields">
+    <label><span data-en="Email" data-ar="البريد الإلكتروني">Email</span><input id="email" type="email" autocomplete="email" dir="ltr"></label>
+    <label><span data-en="Password (6+ characters)" data-ar="كلمة المرور (6 أحرف على الأقل)">Password (6+ characters)</span><input id="password" type="password" dir="ltr"></label>
+    <button class="topbtn gold" id="loginBtn" data-en="Sign in" data-ar="تسجيل الدخول">Sign in</button>
+    <button class="topbtn" id="signupBtn" data-en="Create account" data-ar="إنشاء حساب">Create account</button>
+  </div>
+  <button class="topbtn" id="logoutBtn" data-en="Sign out" data-ar="تسجيل الخروج" hidden>Sign out</button>
+  <small id="authMsg" role="status"></small>
+  <button class="textlink" id="closeAuth" data-en="Close" data-ar="إغلاق">Close</button>
+</div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),t=(en,ar)=>lang==='en'?en:ar,msg=m=>$('authMsg').textContent=m;
+let db=null,user=null;
+try{db=window.supabase.createClient('https://evbczlyawqdujpngcoyq.supabase.co','sb_publishable_sddqgKl1GHTqqP4WqWkSPQ_GICk-UNb')}catch(e){console.error(e)}
+function show(){
+  $('authFields').hidden=!!user;$('authFields').style.display=user?'none':'';$('logoutBtn').hidden=!user;
+  document.querySelector('.profile small').textContent=user?user.email:t('Not signed in','غير مسجل الدخول');
+  document.querySelector('.profile .avatar').textContent=document.querySelector('.userpill .avatar').textContent=user?user.email[0].toUpperCase():'U';
+}
+document.querySelectorAll('.userpill,.profile').forEach(el=>el.addEventListener('click',()=>{msg(db?(user?user.email:''):t('Could not load the sign-in service.','تعذر تحميل خدمة الدخول.'));$('sidebar').classList.remove('open');$('authBox').showModal()}));
+$('closeAuth').onclick=()=>$('authBox').close();
+async function run(signup){
+  const email=$('email').value.trim(),password=$('password').value;
+  if(!db)return msg(t('Could not load the sign-in service.','تعذر تحميل خدمة الدخول.'));
+  if(!email||password.length<6)return msg(t('Enter your email and a password of 6+ characters.','أدخل بريدك وكلمة مرور من 6 أحرف على الأقل.'));
+  msg('...');
+  try{
+    const {data,error}=signup?await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await db.auth.signInWithPassword({email,password});
+    if(error)return msg(error.message);
+    msg(data.session?t('Signed in.','تم تسجيل الدخول.'):t('Check your email to confirm your account.','افتح بريدك لتأكيد الحساب.'));
+  }catch(e){msg(e.message)}
+}
+$('loginBtn').onclick=()=>run(false);$('signupBtn').onclick=()=>run(true);
+$('logoutBtn').onclick=async()=>{const {error}=await db.auth.signOut();msg(error?error.message:t('Signed out.','تم تسجيل الخروج.'))};
+$('langBtn').addEventListener('click',()=>{msg('');show()});
+if(db)db.auth.onAuthStateChange((_,session)=>{user=session?session.user:null;show()});
+show();
+})();
 </script>
-
 </body>
 </html>
