@@ -1,4 +1,4 @@
-<!doctype html> 
+<!doctype html>
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
@@ -136,6 +136,7 @@ try{db=window.supabase.createClient('https://evbczlyawqdujpngcoyq.supabase.co','
 function show(){
   $('authFields').hidden=!!user;$('authFields').style.display=user?'none':'';$('logoutBtn').hidden=!user;
   document.querySelector('.profile small').textContent=user?user.email:t('Not signed in','غير مسجل الدخول');
+  document.querySelector('.username b').textContent=user?user.email.split('@')[0]:t('User','المستخدم');
   document.querySelector('.profile .avatar').textContent=document.querySelector('.userpill .avatar').textContent=user?user.email[0].toUpperCase():'U';
 }
 document.querySelectorAll('.userpill,.profile').forEach(el=>el.addEventListener('click',()=>{msg(db?(user?user.email:''):t('Could not load the sign-in service.','تعذر تحميل خدمة الدخول.'));$('sidebar').classList.remove('open');$('authBox').showModal()}));
