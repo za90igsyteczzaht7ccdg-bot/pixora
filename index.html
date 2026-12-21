@@ -18,6 +18,8 @@ button{font:inherit;cursor:pointer} .app{min-height:100vh;display:grid;grid-temp
 .tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.tool{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;gap:14px;align-items:flex-start;transition:.2s;cursor:pointer}.tool:hover{transform:translateY(-2px);border-color:var(--gold)}.toolicon{width:43px;height:43px;flex:none;border-radius:12px;background:var(--soft);display:grid;place-items:center;color:var(--gold);font-size:21px}.tool h3{font-size:14px;margin:1px 0 4px}.tool p{font-size:12px;color:var(--muted);margin:0}.arrow{margin-inline-start:auto;color:var(--muted)}
 .bottomgrid{display:grid;grid-template-columns:1.5fr 1fr;gap:15px;margin-top:22px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}.cardtitle{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}.cardtitle h2{font-size:16px;margin:0}.empty{border:1px dashed var(--line);border-radius:12px;padding:27px;text-align:center;color:var(--muted)}.empty .big{font-size:26px;color:var(--gold);margin-bottom:7px}.empty strong{display:block;color:var(--text);font-size:13px;margin-bottom:4px}.activity{display:grid;gap:14px}.activityrow{display:flex;align-items:center;gap:11px}.activityicon{width:34px;height:34px;border-radius:10px;background:var(--panel2);display:grid;place-items:center;color:var(--gold)}.activityrow strong{display:block;font-size:12px}.activityrow small{color:var(--muted);font-size:11px}
 .mobilemenu{display:none}
+.content [hidden]{display:none!important}
+.gen{display:grid;gap:14px}.gen label{display:grid;gap:6px;color:var(--muted);font-size:12px}.gen textarea,.gen select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}.gen .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 [dir=rtl] .sidebar{border-right:0;border-left:1px solid var(--line)}[dir=rtl] .navitem.active{box-shadow:inset -2px 0 var(--gold)}[dir=rtl] .userpill{margin-left:0;margin-right:6px}
 @media(max-width:1050px){.app{grid-template-columns:220px 1fr}.stats{grid-template-columns:repeat(2,1fr)}.tools{grid-template-columns:1fr 1fr}}
 @media(max-width:720px){.app{display:block}.sidebar{position:fixed;z-index:10;top:0;bottom:0;width:270px;min-height:100vh;transform:translateX(-105%);transition:.25s;box-shadow:var(--shadow)}[dir=rtl] .sidebar{left:auto;right:0;transform:translateX(105%)}.sidebar.open{transform:translateX(0)}.mobilemenu{display:inline-block}.topbar{height:62px;padding:0 14px}.content{padding:22px 14px}.welcome{display:block}.date{display:none}.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:22px}.tools{grid-template-columns:1fr}.bottomgrid{grid-template-columns:1fr}.topactions{gap:6px}.userpill .username{display:none}}
@@ -87,58 +89,49 @@ button{font:inherit;cursor:pointer} .app{min-height:100vh;display:grid;grid-temp
         <div class="activityrow"><div class="activityicon">▶</div><div><strong data-en="Video studio" data-ar="استوديو الفيديو">Video studio</strong><small data-en="Turn an idea into a video" data-ar="حوّل فكرة إلى فيديو">Turn an idea into a video</small></div></div>
       </div></div>
     </div>
+    <div class="card gen" id="imagePage" hidden>
+      <label><span data-en="Describe your image" data-ar="صف الصورة التي تريدها">Describe your image</span><textarea id="prompt" rows="4"></textarea></label>
+      <div class="row">
+        <label><span data-en="Aspect ratio" data-ar="أبعاد الصورة">Aspect ratio</span><select><option>1:1</option><option>16:9</option><option>9:16</option><option>4:3</option></select></label>
+        <label><span data-en="Style" data-ar="نمط الصورة">Style</span><select><option data-en="Realistic" data-ar="واقعي" value="realistic">Realistic</option><option data-en="Cinematic" data-ar="سينمائي" value="cinematic">Cinematic</option><option data-en="Anime" data-ar="أنمي" value="anime">Anime</option><option data-en="3D Render" data-ar="ثلاثي الأبعاد" value="3d">3D Render</option></select></label>
+      </div>
+      <button class="topbtn gold" id="generateBtn" data-en="Generate image" data-ar="توليد الصورة">Generate image</button>
+      <div class="empty" id="genStatus" role="status" data-en="Image generation is not connected yet." data-ar="توليد الصور غير مربوط بعد.">Image generation is not connected yet.</div>
+    </div>
   </section>
 </main>
 </div>
 <script>
 let lang='en';const body=document.body;const root=document.documentElement;
-function setLang(next){lang=next;root.lang=lang;root.dir=lang==='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(el=>{el.textContent=el.dataset[lang]});document.getElementById('langBtn').textContent=lang==='en'?'عربي':'English';document.querySelector('.crumb').textContent=lang==='en'?'Workspace / Dashboard':'مساحة العمل / لوحة التحكم';}
+let current='Dashboard';
+function setLang(next){lang=next;root.lang=lang;root.dir=lang==='ar'?'rtl':'ltr';document.querySelectorAll('[data-en]').forEach(el=>{el.textContent=el.dataset[lang]});document.getElementById('langBtn').textContent=lang==='en'?'عربي':'English';activate(current);}
 document.getElementById('langBtn').addEventListener('click',()=>setLang(lang==='en'?'ar':'en'));
 document.getElementById('themeBtn').addEventListener('click',()=>body.classList.toggle('light'));
 document.getElementById('menuBtn').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
-function activate(page){document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.querySelector('.crumb').textContent=(lang==='en'?'Workspace / ':'مساحة العمل / ')+(lang==='en'?page:({Dashboard:'لوحة التحكم','AI Image Pro':'توليد الصور','Video Studio':'استوديو الفيديو','Photo Studio':'استوديو الصور','My Generations':'توليداتي','Media Library':'مكتبة الوسائط','Character Center':'مركز الشخصيات',Collections:'المجموعات',Plans:'الباقات',Billing:'الفواتير والمدفوعات',Settings:'الإعدادات',Admin:'لوحة الإدارة'}[page]||page));document.getElementById('sidebar').classList.remove('open');if(page!=='Dashboard'){document.querySelector('h1').textContent=page;document.querySelector('.welcome p').textContent=lang==='en'?'This workspace section is ready for the next build step.':'هذا القسم جاهز لمرحلة التطوير التالية.'}else{document.querySelector('h1').textContent=lang==='en'?'Welcome back 👋':'مرحبًا بعودتك 👋';document.querySelector('.welcome p').textContent=lang==='en'?'What would you like to create today?':'ماذا تود أن تبدع اليوم؟'}}
+function activate(page){current=page;const dash=page==='Dashboard';document.querySelectorAll('.stats,.sectionhead,.tools,.bottomgrid').forEach(el=>el.hidden=!dash);document.getElementById('imagePage').hidden=page!=='AI Image Pro';window.scrollTo(0,0);document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.querySelector('.crumb').textContent=(lang==='en'?'Workspace / ':'مساحة العمل / ')+(lang==='en'?page:({Dashboard:'لوحة التحكم','AI Image Pro':'توليد الصور','Video Studio':'استوديو الفيديو','Photo Studio':'استوديو الصور','My Generations':'توليداتي','Media Library':'مكتبة الوسائط','Character Center':'مركز الشخصيات',Collections:'المجموعات',Plans:'الباقات',Billing:'الفواتير والمدفوعات',Settings:'الإعدادات',Admin:'لوحة الإدارة'}[page]||page));document.getElementById('sidebar').classList.remove('open');if(page!=='Dashboard'){document.querySelector('h1').textContent=document.querySelector('.navitem[data-page="'+page+'"] span:last-child').textContent;document.querySelector('.welcome p').textContent=page==='AI Image Pro'?(lang==='en'?'Turn your text prompts into images.':'حوّل وصفك المكتوب إلى صور.'):(lang==='en'?'This section is not built yet.':'هذا القسم لم يُبنَ بعد.')}else{document.querySelector('h1').textContent=lang==='en'?'Welcome back 👋':'مرحبًا بعودتك 👋';document.querySelector('.welcome p').textContent=lang==='en'?'What would you like to create today?':'ماذا تود أن تبدع اليوم؟'}}
 document.querySelectorAll('[data-page]').forEach(el=>el.addEventListener('click',()=>activate(el.dataset.page)));
 document.getElementById('today').textContent=new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
 </script>
   
 <script type="module">
   import { createClient } from
-    'https://esm.sh/@supabase/supabase-js@2';
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
   const SUPABASE_URL =
     'https://evbczlyawqdujpngcoyq.supabase.co';
 
   const SUPABASE_PUBLISHABLE_KEY =
-    'sb_publishable_sddqgKl1GHTqqP4WqWkSPQ_GICk-UNb
-<script type="module">
-  import { createClient } from
-    'https://esm.sh/@supabase/supabase-js@2';
+   'sb_publishable_sddqgKl1GHTqqP4WqWkSPQ_GICk-UNb';
 
-  const SUPABASE_URL =
-    'https://evbczlyawqdujpngcoyq.supabase.co';
-
-  const SUPABASE_PUBLISHABLE_KEY =
-    'ضع_المفتاح_العام_هنا';
-
-  const pixoraSupabase = createClient(
+  const supabase = createClient(
     SUPABASE_URL,
     SUPABASE_PUBLISHABLE_KEY
   );
 
-  window.pixoraSupabase = pixoraSupabase;
+  window.pixoraSupabase = supabase;
 
-  console.log('PIXORA Supabase initialized');
+  console.log('PIXORA connected to Supabase');
 </script>
-';
 
-  const pixoraSupabase = createClient(
-    SUPABASE_URL,
-    SUPABASE_PUBLISHABLE_KEY
-  );
-
-  window.pixoraSupabase = pixoraSupabase;
-
-  console.log('PIXORA Supabase initialized');
-</script>
 </body>
 </html>
