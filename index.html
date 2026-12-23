@@ -95,10 +95,10 @@ dialog input{width:100%;background:var(--panel2);color:var(--text);border:1px so
     <div class="card gen" id="galleryPage" hidden><div id="galleryMsg" class="empty" role="status"></div><div id="gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px"></div></div>
     <div class="card gen" id="videoPage" hidden>
       <small data-en="Animates a saved image with camera motion. This is not AI video generation." data-ar="تحريك صورة محفوظة بحركة كاميرا. هذا ليس توليد فيديو بالذكاء الاصطناعي.">Animates a saved image with camera motion. This is not AI video generation.</small>
+      <label><span data-en="Describe the image (or choose one below)" data-ar="اكتب وصف الصورة (أو اختر صورة بالأسفل)">Describe the image (or choose one below)</span><textarea id="vprompt" rows="3"></textarea></label>
       <label><span data-en="Upload an image from your device" data-ar="ارفع صورة من جهازك">Upload an image from your device</span><input id="upload" type="file" accept="image/*"></label>
       <div id="picks" style="display:flex;gap:8px;overflow-x:auto"></div>
       <div class="row">
-        <label><span data-en="Motion" data-ar="الحركة">Motion</span><select id="motion"><option value="in" data-en="Zoom in" data-ar="تقريب">Zoom in</option><option value="out" data-en="Zoom out" data-ar="إبعاد">Zoom out</option><option value="pan" data-en="Pan sideways" data-ar="تحريك جانبي">Pan sideways</option></select></label>
         <label><span data-en="Duration (seconds)" data-ar="المدة (ثوانٍ)">Duration (seconds)</span><select id="seconds"><option>3</option><option>5</option><option>8</option></select></label>
       </div>
       <button class="topbtn gold" id="animateBtn" data-en="Create video" data-ar="إنشاء الفيديو">Create video</button>
@@ -235,7 +235,7 @@ async function picks(){
       if(!f.signedUrl)return;
       const img=document.createElement('img');img.src=f.signedUrl;img.alt='';
       img.style.cssText='width:90px;height:90px;border-radius:10px;cursor:pointer;border:3px solid transparent';
-      img.onclick=()=>{if(busy)return;picked=rows[i].output_url;$('upload').value='';[...$('picks').children].forEach(c=>c.style.borderColor='transparent');img.style.borderColor='#d4af37';vsay('Image selected.','تم اختيار الصورة.')};
+      img.onclick=()=>{if(busy)return;picked=rows[i].output_url;$('upload').value=$('vprompt').value='';[...$('picks').children].forEach(c=>c.style.borderColor='transparent');img.style.borderColor='#d4af37';vsay('Image selected.','تم اختيار الصورة.')};
       $('picks').append(img);
     });
     vsay('Choose an image.','اختر صورة.');
@@ -243,28 +243,40 @@ async function picks(){
 }
 $('upload').onchange=()=>{
   if(busy||!$('upload').files[0])return;
-  picked=$('upload').files[0];[...$('picks').children].forEach(c=>c.style.borderColor='transparent');
+  picked=$('upload').files[0];$('vprompt').value='';[...$('picks').children].forEach(c=>c.style.borderColor='transparent');
   $('clip').hidden=$('clipDownload').hidden=true;vsay('Image selected.','تم اختيار الصورة.');
 };
 $('animateBtn').onclick=async()=>{
   if(busy)return;
-  if(!picked)return vsay('Choose an image first.','اختر صورة أولًا.');
+  const text=$('vprompt').value.trim();
+  if(!text&&!picked)return vsay('Write a description or choose an image.','اكتب وصفًا أو اختر صورة.');
+  if(text&&!user)return vsay('Sign in first.','سجّل الدخول أولًا.');
   const c=$('stage');
   if(!window.MediaRecorder||!c.captureStream)return vsay('This browser cannot record video.','هذا المتصفح لا يدعم تسجيل الفيديو.');
   busy=true;$('animateBtn').disabled=true;$('clip').hidden=$('clipDownload').hidden=true;
   try{
     let data=picked;
-    if(typeof picked==='string'){
+    if(text){
+      vsay('Generating the image...','جارٍ توليد الصورة...');
+      const r=await db.functions.invoke('swift-worker',{body:{prompt:text}});
+      if(r.error){
+        let detail=r.error.message;
+        try{detail=(await r.error.context.json()).error||detail}catch(_){}
+        throw new Error(detail);
+      }
+      data=picked=await (await fetch('data:image/jpeg;base64,'+r.data.image)).blob();
+      $('vprompt').value='';
+    }else if(typeof picked==='string'){
       const r=await db.storage.from('pixora-images').download(picked);
       if(r.error)throw r.error;
       data=r.data;
     }
-    const image=await createImageBitmap(data),x=c.getContext('2d'),kind=$('motion').value,ms=$('seconds').value*1000;
+    const image=await createImageBitmap(data),x=c.getContext('2d'),ms=$('seconds').value*1000;
     const fit=720/Math.max(image.width,image.height),even=n=>Math.max(2,Math.round(n*fit/2)*2);
     c.width=even(image.width);c.height=even(image.height);
     const draw=k=>{
-      const z=kind==='in'?1+.3*k:kind==='out'?1.3-.3*k:1.25,w=c.width*z,h=c.height*z;
-      x.drawImage(image,kind==='pan'?(c.width-w)*k:(c.width-w)/2,(c.height-h)/2,w,h);
+      const z=1+.3*k,w=c.width*z,h=c.height*z;
+      x.drawImage(image,(c.width-w)/2,(c.height-h)/2,w,h);
     };
     draw(0);c.hidden=false;
     const type=['video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
