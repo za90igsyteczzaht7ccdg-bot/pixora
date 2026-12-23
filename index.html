@@ -92,6 +92,7 @@ dialog input{width:100%;background:var(--panel2);color:var(--text);border:1px so
         <div class="activityrow"><div class="activityicon">▶</div><div><strong data-en="Video studio" data-ar="استوديو الفيديو">Video studio</strong><small data-en="Turn an idea into a video" data-ar="حوّل فكرة إلى فيديو">Turn an idea into a video</small></div></div>
       </div></div>
     </div>
+    <div class="card gen" id="galleryPage" hidden><div id="galleryMsg" class="empty" role="status"></div><div id="gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px"></div></div>
     <div class="card gen" id="imagePage" hidden>
       <label><span data-en="Describe your image" data-ar="صف الصورة التي تريدها">Describe your image</span><textarea id="prompt" rows="4"></textarea></label>
       <div class="row">
@@ -113,7 +114,7 @@ function setLang(next){lang=next;root.lang=lang;root.dir=lang==='ar'?'rtl':'ltr'
 document.getElementById('langBtn').addEventListener('click',()=>setLang(lang==='en'?'ar':'en'));
 document.getElementById('themeBtn').addEventListener('click',()=>body.classList.toggle('light'));
 document.getElementById('menuBtn').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
-function activate(page){current=page;const dash=page==='Dashboard';document.querySelectorAll('.stats,.sectionhead,.tools,.bottomgrid').forEach(el=>el.hidden=!dash);document.getElementById('imagePage').hidden=page!=='AI Image Pro';window.scrollTo(0,0);document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.querySelector('.crumb').textContent=(lang==='en'?'Workspace / ':'مساحة العمل / ')+(lang==='en'?page:({Dashboard:'لوحة التحكم','AI Image Pro':'توليد الصور','Video Studio':'استوديو الفيديو','Photo Studio':'استوديو الصور','My Generations':'توليداتي','Media Library':'مكتبة الوسائط','Character Center':'مركز الشخصيات',Collections:'المجموعات',Plans:'الباقات',Billing:'الفواتير والمدفوعات',Settings:'الإعدادات',Admin:'لوحة الإدارة'}[page]||page));document.getElementById('sidebar').classList.remove('open');if(page!=='Dashboard'){document.querySelector('h1').textContent=document.querySelector('.navitem[data-page="'+page+'"] span:last-child').textContent;document.querySelector('.welcome p').textContent=page==='AI Image Pro'?(lang==='en'?'Turn your text prompts into images.':'حوّل وصفك المكتوب إلى صور.'):(lang==='en'?'This section is not built yet.':'هذا القسم لم يُبنَ بعد.')}else{document.querySelector('h1').textContent=lang==='en'?'Welcome back 👋':'مرحبًا بعودتك 👋';document.querySelector('.welcome p').textContent=lang==='en'?'What would you like to create today?':'ماذا تود أن تبدع اليوم؟'}}
+function activate(page){current=page;const dash=page==='Dashboard';document.querySelectorAll('.stats,.sectionhead,.tools,.bottomgrid').forEach(el=>el.hidden=!dash);document.getElementById('imagePage').hidden=page!=='AI Image Pro';document.getElementById('galleryPage').hidden=page!=='My Generations';window.scrollTo(0,0);document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.querySelector('.crumb').textContent=(lang==='en'?'Workspace / ':'مساحة العمل / ')+(lang==='en'?page:({Dashboard:'لوحة التحكم','AI Image Pro':'توليد الصور','Video Studio':'استوديو الفيديو','Photo Studio':'استوديو الصور','My Generations':'توليداتي','Media Library':'مكتبة الوسائط','Character Center':'مركز الشخصيات',Collections:'المجموعات',Plans:'الباقات',Billing:'الفواتير والمدفوعات',Settings:'الإعدادات',Admin:'لوحة الإدارة'}[page]||page));document.getElementById('sidebar').classList.remove('open');if(page!=='Dashboard'){document.querySelector('h1').textContent=document.querySelector('.navitem[data-page="'+page+'"] span:last-child').textContent;document.querySelector('.welcome p').textContent=page==='AI Image Pro'?(lang==='en'?'Turn your text prompts into images.':'حوّل وصفك المكتوب إلى صور.'):page==='My Generations'?(lang==='en'?'Your saved images.':'صورك المحفوظة.'):(lang==='en'?'This section is not built yet.':'هذا القسم لم يُبنَ بعد.')}else{document.querySelector('h1').textContent=lang==='en'?'Welcome back 👋':'مرحبًا بعودتك 👋';document.querySelector('.welcome p').textContent=lang==='en'?'What would you like to create today?':'ماذا تود أن تبدع اليوم؟'}}
 document.querySelectorAll('[data-page]').forEach(el=>el.addEventListener('click',()=>activate(el.dataset.page)));
 document.getElementById('today').textContent=new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
 </script>
@@ -172,11 +173,38 @@ $('generateBtn').onclick=async()=>{
     }
     const src='data:image/jpeg;base64,'+data.image;
     $('result').src=$('download').href=src;$('result').hidden=$('download').hidden=false;
-    say(t('Done. Download it now, it is not saved yet.','تم. نزّل الصورة الآن، فهي لا تُحفظ بعد.'));
+    say(data.saved?t('Done. Saved to My Generations.','تم. حُفظت في توليداتي.'):t('Done, but not saved. Download it now.','تم، لكن لم تُحفظ. نزّلها الآن.'));
   }catch(e){say(t('Failed: ','فشل: ')+e.message)}
   $('generateBtn').disabled=false;
 };
-if(db)db.auth.onAuthStateChange((_,session)=>{user=session?session.user:null;show()});
+let loads=0;
+async function gallery(){
+  const run=++loads,say=m=>$('galleryMsg').textContent=m;
+  $('gallery').replaceChildren();
+  if(!user)return say(t('Sign in to see your images.','سجّل الدخول لرؤية صورك.'));
+  say(t('Loading...','جارٍ التحميل...'));
+  try{
+    const {data:rows,error}=await db.from('generations').select('prompt,output_url').eq('generation_type','image').eq('status','completed').order('created_at',{ascending:false}).limit(24);
+    if(error)throw error;
+    if(run!==loads)return;
+    if(!rows.length)return say(t('No saved images yet.','لا توجد صور محفوظة بعد.'));
+    const signed=await db.storage.from('pixora-images').createSignedUrls(rows.map(r=>r.output_url),3600);
+    if(signed.error)throw signed.error;
+    if(run!==loads)return;
+    signed.data.forEach((f,i)=>{
+      if(!f.signedUrl)return;
+      const a=document.createElement('a'),img=document.createElement('img');
+      a.href=f.signedUrl;a.target='_blank';a.rel='noopener';
+      img.src=f.signedUrl;img.alt=img.title=rows[i].prompt||'';img.style.cssText='width:100%;border-radius:12px';
+      a.append(img);$('gallery').append(a);
+    });
+    say(t('Tap an image to open it.','اضغط على الصورة لفتحها.'));
+  }catch(e){if(run===loads)say(t('Could not load: ','تعذر التحميل: ')+e.message)}
+}
+const refresh=()=>{if(current==='My Generations')gallery()};
+document.querySelector('.navitem[data-page="My Generations"]').addEventListener('click',gallery);
+$('langBtn').addEventListener('click',refresh);
+if(db)db.auth.onAuthStateChange((_,session)=>{const before=user&&user.id;user=session?session.user:null;show();if(before!==(user&&user.id))setTimeout(refresh,0)});
 show();
 })();
 </script>
