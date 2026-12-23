@@ -93,6 +93,20 @@ dialog input{width:100%;background:var(--panel2);color:var(--text);border:1px so
       </div></div>
     </div>
     <div class="card gen" id="galleryPage" hidden><div id="galleryMsg" class="empty" role="status"></div><div id="gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px"></div></div>
+    <div class="card gen" id="videoPage" hidden>
+      <small data-en="Animates a saved image with camera motion. This is not AI video generation." data-ar="تحريك صورة محفوظة بحركة كاميرا. هذا ليس توليد فيديو بالذكاء الاصطناعي.">Animates a saved image with camera motion. This is not AI video generation.</small>
+      <label><span data-en="Upload an image from your device" data-ar="ارفع صورة من جهازك">Upload an image from your device</span><input id="upload" type="file" accept="image/*"></label>
+      <div id="picks" style="display:flex;gap:8px;overflow-x:auto"></div>
+      <div class="row">
+        <label><span data-en="Motion" data-ar="الحركة">Motion</span><select id="motion"><option value="in" data-en="Zoom in" data-ar="تقريب">Zoom in</option><option value="out" data-en="Zoom out" data-ar="إبعاد">Zoom out</option><option value="pan" data-en="Pan sideways" data-ar="تحريك جانبي">Pan sideways</option></select></label>
+        <label><span data-en="Duration (seconds)" data-ar="المدة (ثوانٍ)">Duration (seconds)</span><select id="seconds"><option>3</option><option>5</option><option>8</option></select></label>
+      </div>
+      <button class="topbtn gold" id="animateBtn" data-en="Create video" data-ar="إنشاء الفيديو">Create video</button>
+      <div class="empty" id="videoMsg" role="status"></div>
+      <canvas id="stage" width="720" height="720" hidden style="width:100%;max-width:420px;border-radius:12px"></canvas>
+      <video id="clip" controls loop playsinline hidden style="width:100%;max-width:420px;border-radius:12px"></video>
+      <a id="clipDownload" class="textlink" data-en="Download video" data-ar="تنزيل الفيديو" hidden>Download video</a>
+    </div>
     <div class="card gen" id="imagePage" hidden>
       <label><span data-en="Describe your image" data-ar="صف الصورة التي تريدها">Describe your image</span><textarea id="prompt" rows="4"></textarea></label>
       <div class="row">
@@ -114,7 +128,7 @@ function setLang(next){lang=next;root.lang=lang;root.dir=lang==='ar'?'rtl':'ltr'
 document.getElementById('langBtn').addEventListener('click',()=>setLang(lang==='en'?'ar':'en'));
 document.getElementById('themeBtn').addEventListener('click',()=>body.classList.toggle('light'));
 document.getElementById('menuBtn').addEventListener('click',()=>document.getElementById('sidebar').classList.toggle('open'));
-function activate(page){current=page;const dash=page==='Dashboard';document.querySelectorAll('.stats,.sectionhead,.tools,.bottomgrid').forEach(el=>el.hidden=!dash);document.getElementById('imagePage').hidden=page!=='AI Image Pro';document.getElementById('galleryPage').hidden=page!=='My Generations';window.scrollTo(0,0);document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.querySelector('.crumb').textContent=(lang==='en'?'Workspace / ':'مساحة العمل / ')+(lang==='en'?page:({Dashboard:'لوحة التحكم','AI Image Pro':'توليد الصور','Video Studio':'استوديو الفيديو','Photo Studio':'استوديو الصور','My Generations':'توليداتي','Media Library':'مكتبة الوسائط','Character Center':'مركز الشخصيات',Collections:'المجموعات',Plans:'الباقات',Billing:'الفواتير والمدفوعات',Settings:'الإعدادات',Admin:'لوحة الإدارة'}[page]||page));document.getElementById('sidebar').classList.remove('open');if(page!=='Dashboard'){document.querySelector('h1').textContent=document.querySelector('.navitem[data-page="'+page+'"] span:last-child').textContent;document.querySelector('.welcome p').textContent=page==='AI Image Pro'?(lang==='en'?'Turn your text prompts into images.':'حوّل وصفك المكتوب إلى صور.'):page==='My Generations'?(lang==='en'?'Your saved images.':'صورك المحفوظة.'):(lang==='en'?'This section is not built yet.':'هذا القسم لم يُبنَ بعد.')}else{document.querySelector('h1').textContent=lang==='en'?'Welcome back 👋':'مرحبًا بعودتك 👋';document.querySelector('.welcome p').textContent=lang==='en'?'What would you like to create today?':'ماذا تود أن تبدع اليوم؟'}}
+function activate(page){current=page;const dash=page==='Dashboard';document.querySelectorAll('.stats,.sectionhead,.tools,.bottomgrid').forEach(el=>el.hidden=!dash);document.getElementById('imagePage').hidden=page!=='AI Image Pro';document.getElementById('galleryPage').hidden=page!=='My Generations';document.getElementById('videoPage').hidden=page!=='Video Studio';window.scrollTo(0,0);document.querySelectorAll('.navitem').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.querySelector('.crumb').textContent=(lang==='en'?'Workspace / ':'مساحة العمل / ')+(lang==='en'?page:({Dashboard:'لوحة التحكم','AI Image Pro':'توليد الصور','Video Studio':'استوديو الفيديو','Photo Studio':'استوديو الصور','My Generations':'توليداتي','Media Library':'مكتبة الوسائط','Character Center':'مركز الشخصيات',Collections:'المجموعات',Plans:'الباقات',Billing:'الفواتير والمدفوعات',Settings:'الإعدادات',Admin:'لوحة الإدارة'}[page]||page));document.getElementById('sidebar').classList.remove('open');if(page!=='Dashboard'){document.querySelector('h1').textContent=document.querySelector('.navitem[data-page="'+page+'"] span:last-child').textContent;document.querySelector('.welcome p').textContent=page==='AI Image Pro'?(lang==='en'?'Turn your text prompts into images.':'حوّل وصفك المكتوب إلى صور.'):page==='My Generations'?(lang==='en'?'Your saved images.':'صورك المحفوظة.'):page==='Video Studio'?(lang==='en'?'Bring your images to life.':'حرّك صورك.'):(lang==='en'?'This section is not built yet.':'هذا القسم لم يُبنَ بعد.')}else{document.querySelector('h1').textContent=lang==='en'?'Welcome back 👋':'مرحبًا بعودتك 👋';document.querySelector('.welcome p').textContent=lang==='en'?'What would you like to create today?':'ماذا تود أن تبدع اليوم؟'}}
 document.querySelectorAll('[data-page]').forEach(el=>el.addEventListener('click',()=>activate(el.dataset.page)));
 document.getElementById('today').textContent=new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
 </script>
@@ -204,7 +218,74 @@ async function gallery(){
 const refresh=()=>{if(current==='My Generations')gallery()};
 document.querySelector('.navitem[data-page="My Generations"]').addEventListener('click',gallery);
 $('langBtn').addEventListener('click',refresh);
-if(db)db.auth.onAuthStateChange((_,session)=>{const before=user&&user.id;user=session?session.user:null;show();if(before!==(user&&user.id))setTimeout(refresh,0)});
+let picked=null,busy=false;
+const vsay=(en,ar)=>$('videoMsg').textContent=t(en,ar);
+async function picks(){
+  $('picks').replaceChildren();picked=null;$('upload').value='';$('clip').hidden=$('clipDownload').hidden=true;
+  if(!user)return vsay('Sign in first.','سجّل الدخول أولًا.');
+  vsay('Loading...','جارٍ التحميل...');
+  try{
+    const {data:rows,error}=await db.from('generations').select('output_url').eq('generation_type','image').eq('status','completed').order('created_at',{ascending:false}).limit(12);
+    if(error)throw error;
+    if(!rows.length)return vsay('Generate an image first.','ولّد صورة أولًا.');
+    const signed=await db.storage.from('pixora-images').createSignedUrls(rows.map(r=>r.output_url),3600);
+    if(signed.error)throw signed.error;
+    $('picks').replaceChildren();
+    signed.data.forEach((f,i)=>{
+      if(!f.signedUrl)return;
+      const img=document.createElement('img');img.src=f.signedUrl;img.alt='';
+      img.style.cssText='width:90px;height:90px;border-radius:10px;cursor:pointer;border:3px solid transparent';
+      img.onclick=()=>{if(busy)return;picked=rows[i].output_url;$('upload').value='';[...$('picks').children].forEach(c=>c.style.borderColor='transparent');img.style.borderColor='#d4af37';vsay('Image selected.','تم اختيار الصورة.')};
+      $('picks').append(img);
+    });
+    vsay('Choose an image.','اختر صورة.');
+  }catch(e){$('videoMsg').textContent=e.message}
+}
+$('upload').onchange=()=>{
+  if(busy||!$('upload').files[0])return;
+  picked=$('upload').files[0];[...$('picks').children].forEach(c=>c.style.borderColor='transparent');
+  $('clip').hidden=$('clipDownload').hidden=true;vsay('Image selected.','تم اختيار الصورة.');
+};
+$('animateBtn').onclick=async()=>{
+  if(busy)return;
+  if(!picked)return vsay('Choose an image first.','اختر صورة أولًا.');
+  const c=$('stage');
+  if(!window.MediaRecorder||!c.captureStream)return vsay('This browser cannot record video.','هذا المتصفح لا يدعم تسجيل الفيديو.');
+  busy=true;$('animateBtn').disabled=true;$('clip').hidden=$('clipDownload').hidden=true;
+  try{
+    let data=picked;
+    if(typeof picked==='string'){
+      const r=await db.storage.from('pixora-images').download(picked);
+      if(r.error)throw r.error;
+      data=r.data;
+    }
+    const image=await createImageBitmap(data),x=c.getContext('2d'),kind=$('motion').value,ms=$('seconds').value*1000;
+    const fit=720/Math.max(image.width,image.height),even=n=>Math.max(2,Math.round(n*fit/2)*2);
+    c.width=even(image.width);c.height=even(image.height);
+    const draw=k=>{
+      const z=kind==='in'?1+.3*k:kind==='out'?1.3-.3*k:1.25,w=c.width*z,h=c.height*z;
+      x.drawImage(image,kind==='pan'?(c.width-w)*k:(c.width-w)/2,(c.height-h)/2,w,h);
+    };
+    draw(0);c.hidden=false;
+    const type=['video/mp4','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+    const rec=new MediaRecorder(c.captureStream(30),type?{mimeType:type}:{}),parts=[];
+    rec.ondataavailable=e=>parts.push(e.data);
+    const stopped=new Promise(r=>rec.onstop=r);
+    vsay('Recording... keep this page open.','جارٍ التسجيل... لا تغادر الصفحة.');
+    rec.start();
+    const start=performance.now();
+    await new Promise(done=>{const step=now=>{const k=Math.max(0,Math.min(1,(now-start)/ms));draw(k);k<1?requestAnimationFrame(step):done()};requestAnimationFrame(step)});
+    rec.stop();await stopped;
+    const blob=new Blob(parts,{type:rec.mimeType}),url=URL.createObjectURL(blob);
+    $('clip').src=$('clipDownload').href=url;
+    $('clipDownload').download='pixora.'+(rec.mimeType.includes('mp4')?'mp4':'webm');
+    $('clip').hidden=$('clipDownload').hidden=false;
+    vsay('Done. Download it, videos are not saved yet.','تم. نزّل الفيديو، فالفيديوهات لا تُحفظ بعد.');
+  }catch(e){$('videoMsg').textContent=e.message}
+  c.hidden=true;busy=false;$('animateBtn').disabled=false;
+};
+document.querySelector('.navitem[data-page="Video Studio"]').addEventListener('click',()=>{if(!busy)picks()});
+if(db)db.auth.onAuthStateChange((_,session)=>{const before=user&&user.id;user=session?session.user:null;show();if(before!==(user&&user.id))setTimeout(()=>{refresh();if(current==='Video Studio')picks()},0)});
 show();
 })();
 </script>
